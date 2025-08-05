@@ -1088,7 +1088,7 @@
             </div>
           </div>
           <div class="color-option">
-            <div class="option-label">Elements</div>
+            <div class="option-label">Buttons Color</div>
             <div class="color-picker-container">
               <input type="color" class="color-picker" value="#f0f0f0" data-target="elements">
               <input type="text" class="rgb-input" placeholder="RGB" data-target="elements">
@@ -2635,8 +2635,11 @@ You can copy this message:
         if (target === 'background') {
           document.body.style.backgroundColor = color;
         } else if (target === 'elements') {
-          console.log(color);
-          //           taskbar.querySelector('.sidebar').style.backgroundColor = color;
+          // Apply color to all buttons
+          const buttons = document.querySelectorAll('.settings-button, .open-layers-button, .invite-button, .add-button, .delete-button, .toolbar-button, .close-button, button');
+          buttons.forEach(button => {
+            button.style.backgroundColor = color;
+          });
         }
         else if (target === 'settings') {
           taskbar.querySelector('.sidebar').style.backgroundColor = color;
@@ -2654,6 +2657,12 @@ You can copy this message:
           const target = this.getAttribute('data-target');
           if (target === 'background') {
             document.body.style.backgroundColor = color;
+          } else if (target === 'elements') {
+            // Apply color to all buttons
+            const buttons = document.querySelectorAll('.settings-button, .open-layers-button, .invite-button, .add-button, .delete-button, .toolbar-button, .close-button, button');
+            buttons.forEach(button => {
+              button.style.backgroundColor = color;
+            });
           } else if (target === 'settings') {
             taskbar.querySelector('.sidebar').style.backgroundColor = color;
           }
@@ -2985,7 +2994,7 @@ You can copy this message:
             </div>
           </div>
           <div class="color-option">
-            <div class="option-label">Elements</div>
+            <div class="option-label">Buttons Color</div>
             <div class="color-picker-container">
               <input type="color" class="color-picker" value="#f0f0f0" data-target="elements">
               <input type="text" class="rgb-input" placeholder="RGB" data-target="elements">
