@@ -2,6 +2,8 @@
   <meta charset="utf-8">
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
   <script crossorigin="anonymous" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <!-- EmailJS for sending invitation emails -->
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
   <title>Video Playground</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"><style id="style-main">
   #wrapper {
@@ -1196,6 +1198,26 @@
 
 
     <script id="script-client">
+
+  // EmailJS Configuration (Optional - for direct email sending)
+  // To enable direct email sending without opening email client:
+  // 1. Sign up at https://www.emailjs.com/
+  // 2. Create an email service and template
+  // 3. Get your Public Key, Service ID, and Template ID
+  // 4. Uncomment and configure the settings below:
+  
+  /*
+  window.EMAIL_CONFIG = {
+    publicKey: 'YOUR_EMAILJS_PUBLIC_KEY',     // Replace with your EmailJS public key
+    serviceId: 'YOUR_SERVICE_ID',             // Replace with your EmailJS service ID
+    templateId: 'YOUR_TEMPLATE_ID'            // Replace with your EmailJS template ID
+  };
+  */
+
+  // Initialize EmailJS if configured
+  if (typeof emailjs !== 'undefined' && window.EMAIL_CONFIG) {
+    emailjs.init(window.EMAIL_CONFIG.publicKey);
+  }
 
   const wrapper = document.getElementById("wrapper");
   const templates = document.getElementById("templates");
@@ -2426,13 +2448,106 @@
 
     inviteButton.addEventListener('mousedown', function() {
       const email = emailInput.value.trim();
-      if (email) {
-        alert(`Invitation sent to ${email}`);
-        emailInput.value = '';
+      if (email && isValidEmail(email)) {
+        // Show loading state
+        const originalText = inviteButton.textContent;
+        inviteButton.textContent = 'Sending...';
+        inviteButton.disabled = true;
+
+        // Try EmailJS first (if configured), then fallback to mailto
+        sendInvitationEmail(email).finally(() => {
+          // Reset button state
+          inviteButton.textContent = originalText;
+          inviteButton.disabled = false;
+          emailInput.value = '';
+        });
       } else {
         alert('Please enter a valid email address');
       }
     });
+
+    // Email validation function
+    function isValidEmail(email) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      return emailRegex.test(email);
+    }
+
+    // Send invitation email with multiple fallback methods
+    async function sendInvitationEmail(email) {
+      const currentUrl = window.location.href;
+      const subject = 'Invitation to join Video Playground';
+      const message = `Hi there!
+
+You've been invited to join a collaborative Video Playground session.
+
+Click the link below to join:
+${currentUrl}
+
+Video Playground is a collaborative space where you can share videos, images, and other content with others in real-time.
+
+Best regards,
+Video Playground Team`;
+
+      // Method 1: Try EmailJS (if configured)
+      if (typeof emailjs !== 'undefined' && window.EMAIL_CONFIG) {
+        try {
+          await emailjs.send(
+            window.EMAIL_CONFIG.serviceId,
+            window.EMAIL_CONFIG.templateId,
+            {
+              to_email: email,
+              subject: subject,
+              message: message,
+              invitation_link: currentUrl
+            },
+            window.EMAIL_CONFIG.publicKey
+          );
+          alert(`Invitation successfully sent to ${email}!`);
+          return;
+        } catch (error) {
+          console.log('EmailJS failed, falling back to mailto:', error);
+        }
+      }
+
+      // Method 2: Fallback to mailto (opens user's email client)
+      try {
+        const encodedSubject = encodeURIComponent(subject);
+        const encodedBody = encodeURIComponent(message);
+        const mailtoLink = `mailto:${email}?subject=${encodedSubject}&body=${encodedBody}`;
+        
+        // Create a temporary link and click it
+        const tempLink = document.createElement('a');
+        tempLink.href = mailtoLink;
+        tempLink.style.display = 'none';
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        document.body.removeChild(tempLink);
+        
+        alert(`Email client opened to send invitation to ${email}. Please send the email from your email client.`);
+      } catch (error) {
+        // Method 3: Final fallback - copy to clipboard
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(message);
+            alert(`Could not open email client. Invitation message copied to clipboard. Please manually send to ${email}.`);
+          } catch (clipboardError) {
+            showManualInstructions(email, currentUrl);
+          }
+        } else {
+          showManualInstructions(email, currentUrl);
+        }
+      }
+    }
+
+    // Show manual invitation instructions
+    function showManualInstructions(email, currentUrl) {
+      const instructions = `Could not automatically send invitation. Please manually invite ${email} by sharing this link: ${currentUrl}
+
+You can copy this message:
+"Hi! You've been invited to join a Video Playground session. Click here to join: ${currentUrl}"`;
+      
+      alert(instructions);
+    }
 
     // Copy Link
     const copyLink = taskbar.querySelector('.copy-link');
