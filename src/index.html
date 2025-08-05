@@ -2440,16 +2440,59 @@
     const copyIcon = taskbar.querySelector('.copy-icon');
 
     copyLink.addEventListener('mousedown', function() {
-      // In a real app, you would copy the actual invite link
-      navigator.clipboard.writeText('https://example.com/join/meeting123');
-
-      copyText.textContent = 'Copied!';
-      copyIcon.className = 'fas fa-check';
-
-      setTimeout(() => {
-        copyText.textContent = 'Copy Link';
-        copyIcon.className = 'fas fa-copy copy-icon';
-      }, 2000);
+      // Copy the current page URL
+      const currentUrl = window.location.href;
+      
+      if (navigator.clipboard && window.isSecureContext) {
+        // Use the Clipboard API if available
+        navigator.clipboard.writeText(currentUrl).then(() => {
+          copyText.textContent = 'Copied!';
+          copyIcon.className = 'fas fa-check';
+          
+          setTimeout(() => {
+            copyText.textContent = 'Copy Link';
+            copyIcon.className = 'fas fa-copy copy-icon';
+          }, 2000);
+        }).catch(() => {
+          // Fallback if clipboard API fails
+          fallbackCopyText(currentUrl);
+        });
+      } else {
+        // Fallback for older browsers or non-secure contexts
+        fallbackCopyText(currentUrl);
+      }
+      
+      function fallbackCopyText(text) {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-999999px';
+        textArea.style.top = '-999999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        
+        try {
+          document.execCommand('copy');
+          copyText.textContent = 'Copied!';
+          copyIcon.className = 'fas fa-check';
+          
+          setTimeout(() => {
+            copyText.textContent = 'Copy Link';
+            copyIcon.className = 'fas fa-copy copy-icon';
+          }, 2000);
+        } catch (err) {
+          copyText.textContent = 'Copy failed';
+          copyIcon.className = 'fas fa-exclamation-triangle';
+          
+          setTimeout(() => {
+            copyText.textContent = 'Copy Link';
+            copyIcon.className = 'fas fa-copy copy-icon';
+          }, 2000);
+        } finally {
+          document.body.removeChild(textArea);
+        }
+      }
     });
 
     // Toggle Buttons
