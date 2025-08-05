@@ -267,6 +267,19 @@
   background: #e9e9e9;
 }
 
+.layer-drag-indicator {
+  height: 2px;
+  background: #4a6fa5;
+  width: 100%;
+  margin: 2px 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.layer-drag-indicator.active {
+  opacity: 1;
+}
+
 .layer-rename {
   background: white;
   border: none;
@@ -1507,7 +1520,59 @@
       draggedItem.style.position = 'absolute';
       draggedItem.style.left = (e.clientX - draggedItem.offsetWidth / 2) + 'px';
       draggedItem.style.top = (e.clientY - draggedItem.offsetHeight / 2) + 'px';
+      
+      // Update drag indicator
+      updateDragIndicator(e.clientY);
     });
+
+    function updateDragIndicator(mouseY) {
+      // Remove existing indicators
+      const existingIndicators = layersList.querySelectorAll('.layer-drag-indicator');
+      existingIndicators.forEach(indicator => indicator.remove());
+      
+      const layerItems = Array.from(layersList.children).filter(item => 
+        !item.classList.contains('layer-drag-indicator') && item !== draggedItem
+      );
+      const layersListRect = layersList.getBoundingClientRect();
+      
+      // Only show indicator if mouse is over the layers list
+      if (mouseY < layersListRect.top || mouseY > layersListRect.bottom) {
+        return;
+      }
+      
+      let insertPosition = -1;
+      
+      // Find the best position to show the indicator
+      for (let i = 0; i < layerItems.length; i++) {
+        const item = layerItems[i];
+        const itemRect = item.getBoundingClientRect();
+        const itemCenterY = itemRect.top + itemRect.height / 2;
+        
+        if (mouseY < itemCenterY) {
+          insertPosition = i;
+          break;
+        }
+      }
+      
+      // Create and insert the indicator
+      const indicator = document.createElement('div');
+      indicator.className = 'layer-drag-indicator active';
+      
+      if (insertPosition === -1) {
+        // Insert at the end
+        layersList.appendChild(indicator);
+      } else {
+        // Insert before the found position (accounting for filtered items)
+        const allItems = Array.from(layersList.children);
+        const targetItem = layerItems[insertPosition];
+        const targetIndex = allItems.indexOf(targetItem);
+        if (targetIndex >= 0) {
+          layersList.insertBefore(indicator, allItems[targetIndex]);
+        } else {
+          layersList.appendChild(indicator);
+        }
+      }
+    }
 
     document.addEventListener('mouseup', function(e) {
       if (!isDraggingLayer || !draggedItem) return;
@@ -1520,12 +1585,51 @@
 
       const dropTarget = document.elementFromPoint(e.clientX, e.clientY);
       if (dropTarget && dropTarget.closest('#layersList')) {
-        const targetLi = dropTarget.closest('li');
-        if (targetLi && targetLi !== draggedItem) {
-          const dropIndex = Array.from(layersList.children).indexOf(targetLi);
-          handleLayerReorder(dragStartIndex, dropIndex);
+        const layersListRect = layersList.getBoundingClientRect();
+        const layerItems = Array.from(layersList.children).filter(item => 
+          !item.classList.contains('layer-drag-indicator') && item !== draggedItem
+        );
+        let dropIndex = -1;
+
+        // Calculate which position to drop at based on mouse Y position
+        const mouseY = e.clientY;
+        
+        // Find the best drop position by comparing with each layer item's position
+        for (let i = 0; i < layerItems.length; i++) {
+          const item = layerItems[i];
+          const itemRect = item.getBoundingClientRect();
+          const itemCenterY = itemRect.top + itemRect.height / 2;
+          
+          if (mouseY < itemCenterY) {
+            dropIndex = i;
+            break;
+          }
+        }
+        
+        // If no position found, place at the end
+        if (dropIndex === -1) {
+          dropIndex = layerItems.length;
+        }
+        
+        // Calculate the original index before any filtering
+        const originalLayerItems = Array.from(layersList.children).filter(item => 
+          !item.classList.contains('layer-drag-indicator')
+        );
+        const draggedIndex = originalLayerItems.indexOf(draggedItem);
+        
+        // Adjust for the removed dragged item in the target position
+        if (draggedIndex < dropIndex) {
+          dropIndex--;
+        }
+        
+        if (draggedIndex !== dropIndex && dropIndex >= 0) {
+          handleLayerReorder(draggedIndex, dropIndex);
         }
       }
+
+      // Clean up drag indicators
+      const existingIndicators = layersList.querySelectorAll('.layer-drag-indicator');
+      existingIndicators.forEach(indicator => indicator.remove());
 
       draggedItem = null;
     });
